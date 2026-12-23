@@ -233,7 +233,8 @@ class GammaResTool : public edm::one::EDAnalyzer<edm::one::SharedResources>  {
       	TH2D *hist2d[nHists];
 
 		// Flags
-		const bool doTwoTier, doDiag;
+		const bool doTwoTier, doDiag, isCC;
+        bool passesResolutionTimeError( const DetId id, const EcalRecHitCollection& recHits ) const;
 
       	// Event
       	unsigned long int event; // technically unsigned long long in Event.h...

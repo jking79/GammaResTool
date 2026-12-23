@@ -26,6 +26,7 @@ options.register('outputFileName','ku_MiniAOD_diag_gammares_v12.root',VarParsing
 
 options.register('doTwoTier',False,VarParsing.multiplicity.singleton,VarParsing.varType.bool,'flag to do twotier processing');
 options.register('doDiag',True,VarParsing.multiplicity.singleton,VarParsing.varType.bool,'flag to store diagnostic info');
+options.register('isCC',False,VarParsing.multiplicity.singleton,VarParsing.varType.bool,'selected input rechits use CC timing; bypass ratio time-error veto');
 
 ## parsing command line arguments
 options.parseArguments()
@@ -174,6 +175,7 @@ process.tree = cms.EDAnalyzer("GammaResTool",
    ## do two tier reconstruction of second rechit collection
    doTwoTier = cms.bool(options.doTwoTier), 
    doDiag = cms.bool(options.doDiag),
+   isCC = cms.bool(options.isCC),
 
    ## ecal Multi rechits
 

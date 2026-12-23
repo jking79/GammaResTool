@@ -20,6 +20,7 @@
 //------------------------------------------------------------------------------------------------------------------
 
 #include "gammaResTool.hh"
+#include "ratioTimeErrorSelection.h"
 using namespace std;
 
 #define DEBUG true
@@ -35,6 +36,7 @@ GammaResTool::GammaResTool(const edm::ParameterSet& iConfig) :
 	// flags
 	doTwoTier(iConfig.existsAs<bool>("doTwoTier")  ? iConfig.getParameter<bool>("doTwoTier")  : false),
     doDiag(iConfig.existsAs<bool>("doDiag")  ? iConfig.getParameter<bool>("doDiag")  : false),
+    isCC(iConfig.existsAs<bool>("isCC") ? iConfig.getParameter<bool>("isCC") : false),
 
 	// tracks
 	//tracksTag(iConfig.getParameter<edm::InputTag>("tracks")),
@@ -129,6 +131,21 @@ GammaResTool::~GammaResTool(){
 //
 // member functions
 //
+
+// Only resolution candidates are filtered. The input and saved rechit collections
+// are deliberately left intact. CC inputs bypass even the seed/pair lookup.
+bool GammaResTool::passesResolutionTimeError( const DetId id, const EcalRecHitCollection& recHits ) const {
+
+    if( isCC ) return true;
+    if( id == DetId(0) ) return false;
+    const auto hit = recHits.find(id);
+    if( hit == recHits.end() ) return false;
+    const bool isEB = id.subdetId() == EcalSubdetector::EcalBarrel;
+    const bool gainSwitched = hit->checkFlag(EcalRecHit::kHasSwitchToGain6) ||
+                              hit->checkFlag(EcalRecHit::kHasSwitchToGain1);
+    return gammares::passesRatioTimeError(hit->timeError(),isEB,gainSwitched);
+
+}
 
 float GammaResTool::getPhotonSeedTime( pat::Photon photon ){
 
@@ -711,6 +728,9 @@ void GammaResTool::analyze(const edm::Event& iEvent, const edm::EventSetup& iSet
 		const auto isEB = (seedDetId.subdetId() == EcalSubdetector::EcalBarrel); // which subdet
 		const auto phoRecHits = (isEB ? *recHitsEB_ : *recHitsEE_ );
 
+        // Reject failing photon seeds before either local or ZEE pair selection.
+        if( not passesResolutionTimeError(seedDetId,phoRecHits) ) continue;
+
 		// select global photons
 		if ( photon.hasPixelSeed() ){ 
 			float bestmatch(0.1);
@@ -738,10 +758,12 @@ void GammaResTool::analyze(const edm::Event& iEvent, const edm::EventSetup& iSet
 			if( DEBUG ) std::cout << " Examining Photon with " << phoRhGroup.size()	<< " rechits." << std::endl;
 			for( auto & rechit : phoRhGroup ){
 				const auto rhDetId = rechit.detid();
+                if( not passesResolutionTimeError(rhDetId,phoRecHits) ) continue;
 				const auto lrhEnergy = recHitE( rhDetId, phoRecHits );
 				for( auto & offset : offsets ){ 
 					const auto nbDetId = ( isEB ) ? EBDetId::offsetBy( rhDetId, offset[0], offset[1] ) : EEDetId::offsetBy( rhDetId, offset[0], offset[1] );
 					if( nbDetId == rhDetId ) continue;
+                    if( not passesResolutionTimeError(nbDetId,phoRecHits) ) continue;
 					auto neighborEnergy = recHitE( nbDetId, phoRecHits );
 					auto ordered = lrhEnergy > neighborEnergy;
 					auto close = ( lrhEnergy * 0.8 )  < neighborEnergy;

@@ -392,3 +392,43 @@ applied to the rechit.
 
 
 
+
+## MiniAOD resolution-candidate time-error selection
+
+`GammaResTool` applies a ratio timing-quality veto to resolution candidates by
+default (`isCC = cms.bool(False)`). In the standard MiniAOD cmsRun drivers,
+use `isCC=True` for **selected input rechits reconstructed with CC**; this bypasses
+the veto completely. Set this from the actual input reconstruction method,
+not the year, global tag, `doTwoTier`, or the presence of a second CC collection.
+A two-tier job whose selected input rechits use ratio timing still uses
+`isCC=False`. The older internal `ccNative` variable only controls auxiliary
+non-corrected time storage and is not used for this selection.
+
+For ratio input, a photon must have a present seed rechit with a finite time
+error satisfying the following interval before it can supply local pairs or
+ZEE candidates. Both members of every local pair must independently pass as
+well, before candidate ranking:
+
+| Region | Neither gain-switch flag set | Either gain-switch flag set |
+|---|---|---|
+| EB | `0.61 < timeError <= 900` ns | `0.60 < timeError <= 900` ns |
+| EE | `1.01 < timeError <= 900` ns | `1.00 < timeError <= 900` ns |
+
+Only photon/pair candidate selection changes. Input rechits, calibration and
+diagnostic rechit arrays, and their output branches are not filtered by this
+veto. It does not require `doDiag=True`. The AOD analyzer is unchanged.
+Rebuild the CMSSW plugin before producing new ntuples; old ntuples and
+histograms are not retroactively filtered.
+
+The standalone threshold test can be run without CMSSW:
+
+```sh
+c++ -std=c++14 test/testRatioTimeErrorSelection.cc -o /tmp/testRatioTimeErrorSelection
+/tmp/testRatioTimeErrorSelection
+```
+
+CMSSW integration validation should additionally compare event-matched ntuples:
+with ratio input, seed failure must suppress both local and ZEE candidates and
+failure of either local member must suppress that local pair. With `isCC=True`,
+candidates must match the pre-veto producer. In both modes, saved rechit arrays
+must match the pre-veto producer exactly for the same events.

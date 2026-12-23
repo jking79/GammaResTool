@@ -351,7 +351,8 @@ def subcrab( runs, events, reqmem ):
 
 #>>>>>>>>>>>> 2025
             gtag = 'globalTag=161X_dataRun3_Prompt_v1'
-            config.JobType.pyCfgParams   = [gtag, ofn,dTTf,dDt]
+            # Native CC input: do not apply the ratio reconstruction error veto.
+            config.JobType.pyCfgParams   = [gtag, ofn,dTTf,dDt,'isCC=True']
 
 ################################################################################
             ## MC Run3Winter24
